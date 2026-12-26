@@ -31,6 +31,7 @@ pub struct WorldCheckpoint {
     joints: Vec<Joint>,
     order: Vec<u32>,
     next_constraint_id: u32,
+    next_vehicle_id: u32,
 }
 
 impl fmt::Debug for WorldCheckpoint {
@@ -71,6 +72,7 @@ impl PhysicsWorld {
             joints: self.joints().collect(),
             order: self.joint_order()?,
             next_constraint_id: self.next_constraint_id,
+            next_vehicle_id: self.next_vehicle_id,
             state: self.save_state(),
         })
     }
@@ -190,6 +192,7 @@ impl WorldRebuild<'_> {
         }
         world.restore_joint_order(&self.saved.order)?;
         world.next_constraint_id = self.saved.next_constraint_id;
+        world.next_vehicle_id = self.saved.next_vehicle_id;
         let state = &self.saved.state;
         // SAFETY: save_checkpoint wrote a full stream of rigid bodies and registry joints.
         // Only the saved immutable recipes populated this system, with the original raw ids

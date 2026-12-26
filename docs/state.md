@@ -230,8 +230,8 @@ endpoints, local frames, referenced joints, distance ranges, pulley fixed points
 creation settings. They cannot detect every change to tuning, such as a different motor spring.
 `finish` restores and checks Jolt's constraint order, which a removal can change, before
 loading the solver state. It also restores pending contact invalidations and the next
-constraint id. Reinstall listeners and event settings before replay. No abandoned events
-carry over. A failed rebuild never touches the live world.
+constraint and vehicle ids. Reinstall listeners and event settings before replay. No abandoned
+events carry over. A failed rebuild never touches the live world.
 
 Checkpoint tracking shares body creation settings, including shape and collision group
 references, until the last user drops them. It retains a free list and copies the body table

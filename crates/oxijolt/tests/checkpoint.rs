@@ -630,3 +630,23 @@ fn local_grip_settings_keep_resolved_length_and_live_tuning() {
     assert_eq!(rebuilt.constraint(fresh).unwrap().local_settings(), local);
     replay(&mut world, &mut rebuilt);
 }
+
+#[test]
+fn vehicle_ids_continue_after_rebuilding_a_former_chassis() {
+    let mut world = scene(1);
+    let tester = || VehicleCollisionTester::ray(ObjectLayer::MOVING);
+    let (chassis, first) = common::vehicle::add_car_with(
+        &mut world,
+        &BodySettings::new_dynamic().mass(1500.0),
+        tester(),
+    );
+    world.remove_vehicle(first).unwrap();
+    let saved = world.save_checkpoint().unwrap();
+    let build = saved.rebuild().unwrap();
+    let fresh = build.body_id(chassis).unwrap();
+    let mut rebuilt = build.finish().unwrap();
+    let settings = common::vehicle::car_settings(tester());
+    let expected = world.create_wheeled_vehicle(chassis, &settings).unwrap();
+    let actual = rebuilt.create_wheeled_vehicle(fresh, &settings).unwrap();
+    assert_eq!(actual.to_raw(), expected.to_raw());
+}
