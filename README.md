@@ -118,6 +118,8 @@ Planned:
   and with the single-threaded and caller job systems, under Jolt's conditions (same binary, same calls in the same
   order). Across platforms and compilers results agree only with `cross-platform-deterministic`
   ([determinism](docs/determinism.md)).
+- **Rollback.** [Rigid body checkpoints](docs/state.md#rebuilding-after-a-grab-or-pickup)
+  rebuild a world after predicted bodies or joints were added or removed.
 - **Threads.** Changing a world takes `&mut`, reading it takes `&`; worlds are `Send` and `Sync`.
 - **Global state.** oxijolt initialises Jolt once per process and owns joltc's process-global
   filter, listener, debug renderer and assertion procs; code that also uses `oxijolt-sys` directly

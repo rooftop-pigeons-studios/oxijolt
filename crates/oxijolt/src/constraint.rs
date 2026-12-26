@@ -32,6 +32,7 @@ pub use linear::{
     DistanceConstraintSettings, DistanceRange, FixedConstraintSettings, PointConstraintSettings,
 };
 pub use path::{HermitePath, HermitePathPoint, PathConstraintSettings, PathRotationConstraint};
+pub(crate) use pulley::pulley_settings;
 pub use pulley::{PulleyConstraintSettings, PulleyLength};
 pub use rotational::ConeConstraintSettings;
 pub use slider::SliderConstraintSettings;

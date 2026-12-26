@@ -103,6 +103,7 @@ impl JobSystemChoice {
 /// [`PhysicsWorld::new`]: crate::PhysicsWorld::new
 #[derive(Clone, Debug)]
 pub struct WorldSettings {
+    pub(super) checkpoints: bool,
     pub(super) max_bodies: u32,
     pub(super) max_body_pairs: u32,
     pub(super) max_contact_constraints: u32,
@@ -130,6 +131,7 @@ const HAS_THREADS: bool = cfg!(not(target_arch = "wasm32"));
 impl Default for WorldSettings {
     fn default() -> Self {
         Self {
+            checkpoints: false,
             max_bodies: 10240,
             max_body_pairs: 65536,
             max_contact_constraints: 10240,
@@ -403,6 +405,16 @@ impl WorldSettings {
     #[must_use]
     pub fn speculative_contact_distance(mut self, value: f32) -> Self {
         self.speculative_contact_distance = value;
+        self
+    }
+
+    /// Retain rigid body creation settings and track free body ids for
+    /// [`PhysicsWorld::save_checkpoint`](crate::PhysicsWorld::save_checkpoint). Off by default.
+    /// This keeps the original shapes and collision filters alive while a body or a checkpoint
+    /// needs them. It does not change ordinary state saves or restores.
+    #[must_use]
+    pub fn checkpoints(mut self, value: bool) -> Self {
+        self.checkpoints = value;
         self
     }
 

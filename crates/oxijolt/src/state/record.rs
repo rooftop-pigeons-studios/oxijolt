@@ -62,7 +62,9 @@ impl PhysicsWorld {
     /// `jolt` is a complete stream that `SaveState` of this world wrote at the current structure
     /// epoch: [`record_into`](Self::record_into) or
     /// [`record_bodies_into`](Self::record_bodies_into) wrote it, and no body, constraint or
-    /// character was added or removed since.
+    /// character was added or removed since. Alternatively, a full rigid body checkpoint was
+    /// recorded with the same world settings, rigid body ids and motion layouts, and the same
+    /// constraint types and endpoints in native index order (checked by `WorldRebuild`).
     pub(super) unsafe fn restore_jolt(&mut self, jolt: &[MaybeUninit<u8>]) -> bool {
         // SAFETY: Jolt is initialised (the world exists). The handle takes over the recorder.
         let recorder = unsafe { Owned::from_raw(JPH_StateRecorder_Create()) }
@@ -70,8 +72,8 @@ impl PhysicsWorld {
         // SAFETY: the recorder is live and used by this thread only, and `jolt` is readable for
         // its length; the recorder copies it byte for byte, bytes without a defined value
         // included, and Jolt uses those only for a wheel with a contact. The bytes are a
-        // complete stream that `SaveState` of this world wrote at the current structure epoch
-        // (the caller's contract), so the bodies and constraints it names exist, in the same
+        // complete stream with the same structure (the caller's contract), so the bodies
+        // and constraints it names exist, in the same
         // constraint order, and the non-validating `RestoreState` reads exactly what was
         // written. The world is borrowed mutably, so no step, query or body access runs
         // meanwhile; this thread holds no body lock.

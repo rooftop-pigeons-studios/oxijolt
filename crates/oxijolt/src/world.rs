@@ -261,6 +261,8 @@ pub struct PhysicsWorld {
     /// ragdoll and constraint sets, the BodyID allocator, motion types, body shapes, sensor flags,
     /// rebases); a [`WorldState`](crate::WorldState) restores only at the epoch it was saved at.
     pub(crate) structure_epoch: u64,
+    /// Rigid body recipes and the free list, shared with checkpoints until the next edit.
+    pub(crate) checkpoint_bodies: Option<Arc<crate::state::CheckpointBodies>>,
     /// Raw ids of the bodies whose contact cache the next simulating step invalidates
     /// ([`BodyMut::invalidate_contact_cache`](crate::BodyMut::invalidate_contact_cache),
     /// [`BodyMut::set_shape`](crate::BodyMut::set_shape)); part of a
@@ -498,6 +500,9 @@ impl PhysicsWorld {
             max_body_pairs: settings.max_body_pairs,
             max_contact_constraints: settings.max_contact_constraints,
             temp_allocator_size: settings.temp_allocator_size,
+            checkpoint_bodies: settings
+                .checkpoints
+                .then(|| Arc::new(crate::state::CheckpointBodies::new(settings.clone()))),
             layers: settings.layers,
             tag: WorldTag::next(),
             inner_bodies: BTreeSet::new(),

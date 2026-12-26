@@ -162,6 +162,7 @@ impl BodyMut<'_> {
         }
         // Jolt does not save motion types.
         self.world.note_structure_change();
+        self.world.forget_creation_settings(id);
         // SAFETY: the world is borrowed mutably through this view and holds the body, a rigid
         // body; a kinematic or dynamic target has motion properties (checked above), as Jolt
         // asserts. Jolt deactivates the body itself before making it static. This thread holds
@@ -323,6 +324,7 @@ impl BodyMut<'_> {
 
         // Jolt does not save shapes.
         self.world.note_structure_change();
+        self.world.forget_creation_settings(id);
         // SAFETY: the world is borrowed mutably through this view and holds the body, a rigid
         // body; `shape` is live for the call and the body takes its own reference to it. Jolt
         // keeps the old mass properties here; they are replaced below. This thread holds no

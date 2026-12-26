@@ -115,6 +115,8 @@ impl PhysicsWorld {
             .as_ref()
             .map(|skin| skin.bind_pose_matrices(baked_rotation));
         self.note_structure_change();
+        // This allocation bypasses the rigid body id tracker.
+        self.checkpoint_bodies = None;
         // SAFETY: the body interface belongs to this live world, borrowed mutably; `creation` is
         // a fully set up settings object whose layer exists in this world.
         let body = unsafe {

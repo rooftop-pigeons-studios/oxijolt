@@ -801,22 +801,25 @@ impl fmt::Display for SoftBodyError {
 
 impl std::error::Error for SoftBodyError {}
 
-/// Why saving or restoring a [`WorldState`](crate::WorldState) refused or failed. On every error
+/// Why a [`WorldState`](crate::WorldState) or [`WorldCheckpoint`](crate::WorldCheckpoint)
+/// could not be saved or restored. On every error
 /// but [`RestoreFailed`](Self::RestoreFailed) the world and the state are unchanged.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 #[non_exhaustive]
 pub enum StateError {
-    /// The state was saved by another world. This is the crate's policy: Jolt itself can share
-    /// state between worlds built with identical calls, but this API cannot yet check that a
-    /// world is such a peer.
+    /// The ordinary world state was saved by another world.
     WrongWorld,
     /// The world's structure has changed since the state was saved: a body, character, vehicle,
     /// ragdoll or constraint was created or removed, a body's or ragdoll's motion type was
     /// changed, a body's shape was set, or the world was rebased (a rebase that changes nothing
     /// does not count). Jolt saves neither
     /// which objects exist nor its body id allocator, so even a create followed by a remove
-    /// leaves earlier states unrestorable.
+    /// leaves earlier states unrestorable. Also returned when a reconstruction disagrees
+    /// with the checkpoint before native restore.
     WorldChanged,
+    /// A rigid body checkpoint needs [`WorldSettings::checkpoints`](crate::WorldSettings::checkpoints)
+    /// and a supported scene. The payload says which requirement failed.
+    CheckpointUnavailable(&'static str),
     /// Jolt or a character could not read the state. A state the world accepted should never
     /// cause it; if it does, the world may be partly restored and should be discarded.
     RestoreFailed,
@@ -830,6 +833,7 @@ impl fmt::Display for StateError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::WrongWorld => f.write_str("the state was saved by another world"),
+            Self::CheckpointUnavailable(reason) => write!(f, "checkpoint unavailable: {reason}"),
             Self::WorldChanged => {
                 f.write_str("the world's objects have changed since the state was saved")
             }

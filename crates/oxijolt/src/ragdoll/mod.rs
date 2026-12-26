@@ -636,6 +636,8 @@ impl PhysicsWorld {
             return Err(RagdollError::TooManyBodies);
         }
         self.note_structure_change();
+        // This allocation bypasses the rigid body id tracker.
+        self.checkpoint_bodies = None;
         // SAFETY: the settings and the system are live, and the system is borrowed mutably, so no
         // other body is created meanwhile. Jolt's `BodyManager::AddBody` fails only when the
         // world holds `GetMaxBodies()` bodies, and the check above leaves room for every part,

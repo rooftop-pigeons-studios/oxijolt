@@ -82,7 +82,8 @@ what is planned next.
   estimate of each new contact's impulses for impact sounds and damage ([guide](events.md)).
 - Saving and restoring a world's state for rollback and replays, into reused buffers without
   allocating, of every body, the bodies that can move or chosen ones, and restoring chosen
-  bodies only ([guide](state.md)).
+  bodies only ([guide](state.md)). [Rigid body checkpoints](state.md#rebuilding-after-a-grab-or-pickup)
+  support rollback across creation and removal of bodies and constraints.
 - Shape cooking: built shapes with their children and materials saved to bytes and restored,
   checked against the build that wrote them ([guide](shape-cooking.md)); meshes and hulls tested
   on real models from open sources ([report](real-meshes.md)).

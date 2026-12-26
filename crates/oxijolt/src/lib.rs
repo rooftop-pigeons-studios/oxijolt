@@ -54,7 +54,7 @@
 //! - Contact, activation and soft body contact events and a [`ContactListener`]:
 //!   [`PhysicsWorld::set_event_settings`], [`PhysicsWorld::take_events`] ([events guide]).
 //! - Snapshots for rollback: [`PhysicsWorld::save_state`], [`PhysicsWorld::restore_state`]
-//!   ([state guide]).
+//!   and [`PhysicsWorld::save_checkpoint`] for rigid body reconstruction ([state guide]).
 //! - A floating origin: [`PhysicsWorld::rebase`].
 //! - With the `debug-renderer` feature, the colliders' wireframe as line data
 //!   (`PhysicsWorld::debug_lines`); nothing is drawn.
@@ -263,7 +263,7 @@ pub use soft_body::{
     SoftBodySharedSettingsBuilder, SoftBodySkinWeight, SoftBodySkinned, SoftBodyVertex,
     SoftBodyVertexAttributes, SoftBodyVertexState, SoftBodyVolume,
 };
-pub use state::{BodySelection, WorldState};
+pub use state::{BodySelection, WorldCheckpoint, WorldRebuild, WorldState};
 pub use vehicle::{
     AnyVehicleId, DriverInput, Motorcycle, MotorcycleLean, MotorcycleSettings, TireFriction,
     TireMaxImpulseInput, TrackSide, TrackState, TrackedDriverInput, TrackedVehicle,

@@ -6,6 +6,8 @@ All notable changes to this fork. The format follows [Keep a Changelog](https://
 
 ### Added
 
+- Opt-in [rigid body checkpoints](docs/state.md#rebuilding-after-a-grab-or-pickup) rebuild
+  bodies and constraints across predictions while preserving body id reuse and joint impulses.
 - `oxi-jolt` re-exports `oxijolt` under the Rust name `oxi_jolt` and forwards its Cargo features.
 
 ## 2.0.1 — 2026-12-15

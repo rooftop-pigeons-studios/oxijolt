@@ -66,6 +66,7 @@ impl PhysicsWorld {
         if raw == INVALID_BODY_ID {
             return Err(BodyError::TooManyBodies);
         }
+        self.track_body(raw, creation);
         Ok(BodyId::new(raw, self.tag))
     }
 
@@ -241,6 +242,7 @@ impl PhysicsWorld {
         // keeps anyone else from removing it in between, so the body is removed exactly once
         // (Jolt does not validate ids in `DestroyBody`). This thread holds no body lock.
         unsafe { JPH_BodyInterface_RemoveAndDestroyBody(self.body_interface.as_ptr(), id.raw) };
+        self.track_removal(id.raw);
         self.pending_cache_invalidations.remove(&id.raw);
         self.wake_bodies_near(&bounds, None);
         Ok(())

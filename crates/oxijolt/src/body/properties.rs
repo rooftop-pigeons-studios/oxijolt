@@ -423,6 +423,7 @@ impl BodyMut<'_> {
         }
 
         self.world.note_structure_change();
+        self.world.forget_creation_settings(id);
         // SAFETY: as in `set_friction`; the body is rigid (checked above), as Jolt asserts.
         unsafe { JPH_BodyInterface_SetIsSensor(self.interface(), id.raw, sensor) };
         // Jolt keeps a cached contact made with the other flag's separation distance and would

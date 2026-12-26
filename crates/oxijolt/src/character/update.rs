@@ -65,6 +65,8 @@ impl PhysicsWorld {
         let position = position.to_jph();
         let rotation = rotation.to_jph();
         self.note_structure_change();
+        // This allocation bypasses the rigid body id tracker.
+        self.checkpoint_bodies = None;
         // SAFETY: the system is live and borrowed mutably; the settings, their shape pointers
         // (borrowed from `settings`) and the pose are live for the call, and validated. The
         // character takes its own references to the shapes. The handle takes over the one
