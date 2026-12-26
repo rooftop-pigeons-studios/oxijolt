@@ -332,6 +332,9 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
   and friction), but not the rest of its configuration: limits, motor settings, friction,
   distances, pulley lengths, the cone angle, the priority and the step overrides
   ([state.md](state.md)).
+- For [rollback across creation and removal](state.md#rebuilding-after-a-grab-or-pickup),
+  save a distance constraint's `local_settings()` before removing it. These settings contain
+  the anchors in each body's centre-of-mass frame and the resolved range in metres.
 - Each world numbers its constraints from 1 in creation order and never reuses an id. Dropping a
   world removes its constraints first.
 

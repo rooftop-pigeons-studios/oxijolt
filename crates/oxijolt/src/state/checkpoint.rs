@@ -129,8 +129,9 @@ impl WorldRebuild<'_> {
     /// ascending creation order. The new typed handle keeps the original raw id. Couplings
     /// must use the rebuilt handles for the constraints they reference.
     ///
-    /// For world-space anchors, first put the bodies at the poses used to create the
-    /// constraint. Local anchors and explicit distances avoid that step.
+    /// For a distance joint use [`ConstraintRef::local_settings`](crate::ConstraintRef::local_settings)
+    /// from the saving world. Reapplying a body's origin can round its centre of mass and
+    /// change a world-space anchor. Other joints must reproduce the original local frames.
     /// [`Self::finish`] checks the resulting joints.
     ///
     /// # Errors

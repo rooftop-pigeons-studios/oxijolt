@@ -392,6 +392,42 @@ impl ConstraintSettings for DistanceConstraintSettings {
 }
 
 impl ConstraintRef<'_, DistanceConstraint> {
+    /// The live constraint's anchors in metres relative to each body's centre of mass,
+    /// its resolved distance range in metres, limits spring and solver overrides.
+    ///
+    /// Save this alongside a [`WorldCheckpoint`](crate::WorldCheckpoint) to recreate a
+    /// world-space grip without converting the bodies' origins back to centres of mass.
+    /// Jolt returns the exact local points it uses and explicit limits even for
+    /// [`DistanceRange::Current`]. The checkpoint restores the enabled flag and impulses.
+    ///
+    /// Creation still checks the limits on explicit points and distances. For example,
+    /// a distance resolved from `Current` can exceed [`limits::MAX_SHAPE_EXTENT`].
+    pub fn local_settings(&self) -> DistanceConstraintSettings {
+        // SAFETY: the borrowed world owns this live distance constraint and excludes writes.
+        // GetConstraintSettings returns a copy in LocalToBodyCOM space. joltc copies its
+        // fields into the local output and releases the temporary settings. All fields
+        // (numbers and a bool) admit zero.
+        let settings: JPH_DistanceConstraintSettings = unsafe {
+            let mut settings = std::mem::zeroed();
+            JPH_DistanceConstraint_GetSettings(self.ptr(), &mut settings);
+            settings
+        };
+        debug_assert_eq!(settings.space, JPH_ConstraintSpace_LocalToBodyCOM);
+        DistanceConstraintSettings::new(
+            RVec3::from_jph(settings.point1),
+            RVec3::from_jph(settings.point2),
+        )
+        .space(ConstraintSpace::LocalToBodyCom)
+        .range(DistanceRange::Range {
+            min: settings.minDistance,
+            max: settings.maxDistance,
+        })
+        .limits_spring(SpringSettings::from_jph(settings.limitsSpringSettings))
+        .constraint_priority(settings.base.constraintPriority)
+        .velocity_steps_override(settings.base.numVelocityStepsOverride)
+        .position_steps_override(settings.base.numPositionStepsOverride)
+    }
+
     /// The shortest allowed distance, metres; the distance at creation for
     /// [`DistanceRange::Current`].
     pub fn min_distance(&self) -> f32 {

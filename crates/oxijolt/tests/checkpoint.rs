@@ -17,7 +17,13 @@ fn snapshot(world: &mut PhysicsWorld) -> Vec<u8> {
     let mut bytes = Vec::new();
     for body in world.body_ids() {
         record_body(world, body, &mut bytes);
-        bytes.push(u8::from(world.body(body).unwrap().is_active()));
+        let body = world.body(body).unwrap();
+        // Subtracting a shape offset to report the origin can hide a difference here.
+        let center: [Real; 3] = body.center_of_mass_position().into();
+        for value in center {
+            bytes.extend_from_slice(&value.to_bits().to_le_bytes());
+        }
+        bytes.push(u8::from(body.is_active()));
     }
     bytes
 }
@@ -174,6 +180,14 @@ fn bad_reconstructions_leave_the_prediction_untouched() {
     swapped.create_constraint(left, &grip(0.3)).unwrap();
     swapped.create_constraint(right, &grip(-0.3)).unwrap();
     assert!(matches!(swapped.finish(), Err(StateError::WorldChanged)));
+
+    // Jolt stores local anchors as f32 in both precisions. A one-bit mismatch must
+    // still fail even when everything else matches.
+    let mut shifted = saved.rebuild().unwrap();
+    let z = f32::from_bits((-0.3_f32).to_bits() ^ 1);
+    shifted.create_constraint(left, &grip(z as Real)).unwrap();
+    shifted.create_constraint(right, &grip(0.3)).unwrap();
+    assert!(matches!(shifted.finish(), Err(StateError::WorldChanged)));
 
     let mut missing = saved.rebuild().unwrap();
     missing.create_constraint(left, &grip(-0.3)).unwrap();
@@ -498,4 +512,121 @@ fn unsupported_objects_do_not_enter_the_checkpoint_stream() {
     refused(&world);
     world.remove_vehicle(vehicle).unwrap();
     world.save_checkpoint().unwrap();
+}
+
+#[test]
+fn world_space_grip_on_an_offset_body_replays_exactly() {
+    let mut world = PhysicsWorld::new(
+        WorldSettings::default()
+            .single_threaded()
+            .checkpoints(true)
+            .gravity(Vec3::ZERO),
+    )
+    .unwrap();
+    let sphere = Shape::new_sphere(0.25).unwrap();
+    let offset = Shape::new_offset_center_of_mass(&sphere, Vec3::new(0.07, 0.0, 0.0)).unwrap();
+    let hand = world
+        .create_body(
+            &offset,
+            &BodySettings::new_dynamic()
+                .position(RVec3::new(-0.07, 0.0, 0.0))
+                .linear_velocity(Vec3::new(1.0, 0.0, 0.0))
+                .linear_damping(0.0),
+        )
+        .unwrap();
+    let item = world
+        .create_body(
+            &sphere,
+            &BodySettings::new_static().position(RVec3::new(2.0, 0.0, 0.0)),
+        )
+        .unwrap();
+    step(&mut world, 1);
+    let [p, q] = [hand, item].map(|id| world.body(id).unwrap().center_of_mass_position());
+    let settings =
+        DistanceConstraintSettings::new(p, q).range(DistanceRange::Range { min: 0.0, max: 2.0 });
+    let grip = world.create_constraint(hand, item, &settings).unwrap();
+    let local = world.constraint(grip).unwrap().local_settings();
+    assert_eq!(
+        local,
+        DistanceConstraintSettings::new(RVec3::ZERO, RVec3::ZERO)
+            .space(ConstraintSpace::LocalToBodyCom)
+            .range(DistanceRange::Range { min: 0.0, max: 2.0 })
+    );
+    let checkpoint = world.save_checkpoint().unwrap();
+    let initial = snapshot(&mut world);
+    // Pull away so that the grip reaches its limit and must apply an impulse.
+    let pull = |world: &mut PhysicsWorld, id| {
+        world
+            .body_mut(id)
+            .unwrap()
+            .set_linear_velocity(Vec3::new(-2.0, 0.0, 0.0))
+            .unwrap();
+    };
+    pull(&mut world, hand);
+    let mut taut = false;
+    let expected: Vec<_> = (0..120)
+        .map(|_| {
+            step(&mut world, 1);
+            taut |= world.constraint(grip).unwrap().total_lambda_position() != 0.0;
+            snapshot(&mut world)
+        })
+        .collect();
+    assert!(taut);
+    world.remove_constraint(grip).unwrap();
+    drop(world);
+
+    // Reapplying the origin would change the centre of mass by one bit in f32.
+    let mut build = checkpoint.rebuild().unwrap();
+    let fresh = build.body_id(hand).unwrap();
+    build.create_constraint(grip, &local).unwrap();
+    let mut rebuilt = build.finish().unwrap();
+    assert_eq!(snapshot(&mut rebuilt), initial);
+    pull(&mut rebuilt, fresh);
+    for (tick, bits) in expected.into_iter().enumerate() {
+        step(&mut rebuilt, 1);
+        assert_eq!(snapshot(&mut rebuilt), bits, "tick {}", tick + 1);
+    }
+}
+
+#[test]
+fn local_grip_settings_keep_resolved_length_and_live_tuning() {
+    let mut world = scene(1);
+    let [a, b] = [0.0, 2.0].map(|x| add_cube(&mut world, RVec3::new(x, 3.0, 0.0)));
+    let settings =
+        DistanceConstraintSettings::new(RVec3::new(0.25, 3.0, 0.0), RVec3::new(1.875, 3.25, 0.0));
+    let id = world.create_constraint(a, b, &settings).unwrap();
+    let spring = SpringSettings::StiffnessAndDamping {
+        stiffness: 500.0,
+        damping: 2.0,
+    };
+    {
+        let mut joint = world.constraint_mut(id).unwrap();
+        joint.set_constraint_priority(7);
+        joint.set_velocity_steps_override(4).unwrap();
+        joint.set_position_steps_override(3).unwrap();
+        joint.set_limits_spring(spring).unwrap();
+    }
+    let length = world.constraint(id).unwrap().min_distance();
+    walk(&mut world, b);
+    step(&mut world, 10);
+    let local = world.constraint(id).unwrap().local_settings();
+    assert_eq!(
+        local,
+        DistanceConstraintSettings::new(RVec3::new(0.25, 0.0, 0.0), RVec3::new(-0.125, 0.25, 0.0))
+            .space(ConstraintSpace::LocalToBodyCom)
+            .range(DistanceRange::Range {
+                min: length,
+                max: length
+            })
+            .limits_spring(spring)
+            .constraint_priority(7)
+            .velocity_steps_override(4)
+            .position_steps_override(3)
+    );
+    let saved = world.save_checkpoint().unwrap();
+    let mut build = saved.rebuild().unwrap();
+    let fresh = build.create_constraint(id, &local).unwrap();
+    let mut rebuilt = build.finish().unwrap();
+    assert_eq!(rebuilt.constraint(fresh).unwrap().local_settings(), local);
+    replay(&mut world, &mut rebuilt);
 }

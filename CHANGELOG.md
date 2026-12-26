@@ -8,6 +8,8 @@ All notable changes to this fork. The format follows [Keep a Changelog](https://
 
 - Opt-in [rigid body checkpoints](docs/state.md#rebuilding-after-a-grab-or-pickup) rebuild
   bodies and constraints across predictions while preserving body id reuse and joint impulses.
+  `ConstraintRef<DistanceConstraint>::local_settings` returns the exact local anchors and
+  resolved limits for recreating a grip.
 - `oxi-jolt` re-exports `oxijolt` under the Rust name `oxi_jolt` and forwards its Cargo features.
 
 ## 2.0.1 — 2026-12-15

@@ -180,11 +180,13 @@ fn main() -> oxijolt::error::Result<()> {
     let hand = world.create_body(&shape, &BodySettings::new_dynamic())?;
     let item = world.create_body(&shape, &BodySettings::new_dynamic()
         .position(RVec3::new(1.0, 0.0, 0.0)))?;
-    let joint = DistanceConstraintSettings::new(RVec3::ZERO, RVec3::ZERO)
-        .space(ConstraintSpace::LocalToBodyCom)
-        .range(DistanceRange::Range { min: 1.0, max: 1.0 });
+    let joint = DistanceConstraintSettings::new(
+        world.body(hand)?.center_of_mass_position(),
+        world.body(item)?.center_of_mass_position(),
+    );
     let grip = world.create_constraint(hand, item, &joint)?;
     world.body_mut(item)?.set_friction(0.7)?;
+    let local = world.constraint(grip)?.local_settings();
     let saved = world.save_checkpoint()?;
 
     // The prediction released the item and removed it.
@@ -197,7 +199,7 @@ fn main() -> oxijolt::error::Result<()> {
     let new_hand = build.body_id(hand)?;
     let new_item = build.body_id(item)?;
     build.body_mut(new_item)?.set_friction(0.7)?;
-    let new_grip = build.create_constraint(grip, &joint)?;
+    let new_grip = build.create_constraint(grip, &local)?;
     let (mut world, hand, item, grip) = (build.finish()?, new_hand, new_item, new_grip);
     assert_eq!(world.constraint(grip)?.bodies(), [hand, item]);
     assert!(world.step(1.0 / 60.0)?.is_complete());
@@ -211,9 +213,16 @@ with `body_id`. Old handles belong only to the old world. For repeated correctio
 handles that went with each checkpoint.
 
 Recreate the surviving constraints in ascending saved id order. Each typed id selects its
-original endpoints. For world-space joints use `build.body_mut` to reproduce both bodies'
-poses at joint creation. Local centre-of-mass anchors and explicit distances simplify this.
-For a gear or rack and pinion, supply the new handles of the joints it references.
+original endpoints. For a gear or rack and pinion, supply the new handles of the joints it
+references.
+
+For a distance grip, save `world.constraint(grip)?.local_settings()` alongside the checkpoint.
+This reads Jolt's exact centre-of-mass anchors, resolved distance range (even for
+`DistanceRange::Current`), limits spring and solver overrides. Reapplying a body's origin and
+rotation can round an offset centre of mass and change a world-space anchor by one bit.
+The builder checks local frames exactly. Other joint kinds also need the same local frames,
+so prefer local settings where available. The usual limits on explicit points and distances
+still apply when recreating a joint.
 
 Before `finish`, reapply changes to [unsaved configuration](#what-is-not-saved) through
 `body_mut` and `constraint_mut`. The checks cover body identity and layout, joint kind,
