@@ -236,7 +236,9 @@ events carry over. A failed rebuild never touches the live world.
 Checkpoint tracking shares body creation settings, including shape and collision group
 references, until the last user drops them. It retains a free list and copies the body table
 on the first edit after a save. Budget for a second world during reconstruction. Use ordinary
-state buffers when the structure stays fixed.
+state buffers when the structure stays fixed. Reconstruction adds bodies individually.
+A [different broad-phase tree](determinism.md#batches-of-bodies) can affect simulation results
+after a batch, even though the optimised stack in the tests replays exactly.
 
 `save_checkpoint` returns `StateError::CheckpointUnavailable` if tracking is off, if the world
 has created a character, ragdoll or soft body, or while it holds a vehicle or detached body.
@@ -357,8 +359,9 @@ character and vehicle state) instead. An ordinary `WorldState` cannot be loaded 
 ## What the tests check
 
 `tests/checkpoint.rs` compares 120 ticks after correcting grips and pickups with an uninterrupted
-run, checks native joint order and body id reuse through sequence wraparound, and rebuilds
-all twelve constraint kinds.
+run, including an offset centre of mass and a batch of bodies after broad-phase optimisation.
+It checks native joint order, vehicle ids and body id reuse through sequence wraparound, and
+rebuilds all twelve constraint kinds.
 `tests/state.rs` saves a scene with stacks, a motor-driven hinge, a car, a walking character with an
 inner body and a ragdoll, runs on, restores and replays every tick bit for bit, with 1 and 4
 workers, in one process and across two. Further tests cover a detour with different inputs before

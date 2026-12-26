@@ -650,3 +650,26 @@ fn vehicle_ids_continue_after_rebuilding_a_former_chassis() {
     let actual = rebuilt.create_wheeled_vehicle(fresh, &settings).unwrap();
     assert_eq!(actual.to_raw(), expected.to_raw());
 }
+
+#[test]
+fn an_optimized_batch_replays_after_reconstruction() {
+    for workers in [1, 4] {
+        let mut world = scene(workers);
+        add_floor(&mut world);
+        let cube = common::cube_shape();
+        let ids: Vec<_> = common::stacks_scene()
+            .into_iter()
+            .map(|p| {
+                world
+                    .create_body_detached(&cube, &BodySettings::new_dynamic().position(p))
+                    .unwrap()
+            })
+            .collect();
+        world.add_bodies(&ids, Activation::Activate).unwrap();
+        world.optimize_broad_phase();
+        step(&mut world, 10);
+        let saved = world.save_checkpoint().unwrap();
+        let mut rebuilt = saved.rebuild().unwrap().finish().unwrap();
+        replay(&mut world, &mut rebuilt);
+    }
+}
