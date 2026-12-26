@@ -141,5 +141,7 @@ differ. CI's `wasm` job runs it on Linux (GCC) with wasi-sdk 34.
 
 `PhysicsWorld::save_state` and `restore_state` roll a world back for replays; after a restore the
 same calls give the same results bit for bit, except for the configuration Jolt does not save
-([state.md](state.md)). `CharacterRef::save_state` and `CharacterMut::restore_state` continue a
+([state.md](state.md)). For a prediction that changes the set of bodies or joints, use
+[rigid body checkpoints](state.md#rebuilding-after-a-grab-or-pickup).
+`CharacterRef::save_state` and `CharacterMut::restore_state` continue a
 single character in a world rebuilt the same way.

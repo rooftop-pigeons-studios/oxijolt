@@ -78,7 +78,10 @@ pub use crate::{
     ContactSettingsError, ConvexHullError, MeshError, QueryError, RagdollError, ShapeError,
     SoftBodyError, StateError, StepError, ThinTrianglesError, VehicleError, WorldError,
 };
-pub use crate::{BodySelection, PhysicsWorld, StepReport, WorldSettings, WorldState};
+pub use crate::{
+    BodySelection, PhysicsWorld, StepReport, WorldCheckpoint, WorldRebuild, WorldSettings,
+    WorldState,
+};
 pub use crate::{BroadPhaseLayer, CollisionLayers, ObjectLayer};
 pub use crate::{CharacterId, CharacterSettings, ExtendedUpdateSettings};
 pub use crate::{

@@ -375,6 +375,10 @@ impl PathConstraintSettings {
 }
 
 impl sealed::Settings for PathConstraintSettings {
+    fn checkpoint_path(&self) -> Option<&PathConstraintSettings> {
+        Some(self)
+    }
+
     fn validate(&self) -> Result<(), &'static str> {
         self.solver.validate()?;
         if !limits::is_local_offset(self.path_position) {

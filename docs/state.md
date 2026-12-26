@@ -155,14 +155,95 @@ character's shape changes (`CharacterMut::set_shape` when it replaced the shape)
 body's shape is set (`CharacterMut::set_inner_body_shape`), and when a rebase moves anything. Calls that fail their checks change nothing and keep states
 restorable. In both refusals the world is unchanged.
 
-Jolt saves neither which objects exist nor its body id allocator, so rolling back across a creation
-or removal is not supported: even a body created and removed again leaves the next id different.
-Within one structure, the same calls after a restore create bodies with the same ids as in the
-original run.
+Jolt saves neither which objects exist nor its body id allocator. Even a body created and
+removed again leaves the next id different. Within one structure, the same calls after a
+restore create bodies with the same ids as in the original run. For structural rollback use
+[a rigid body checkpoint](#rebuilding-after-a-grab-or-pickup).
 
 `StateError::RestoreFailed` means Jolt or a character could not read the state. A state the world
 accepted is not expected to cause it; if it happens, the world may be partly restored and should be
 discarded.
+
+## Rebuilding after a grab or pickup
+
+Use `WorldSettings::checkpoints(true)` when a prediction can create or remove rigid bodies or
+constraints. Save a `WorldCheckpoint` at the start of the tick, along with the game's handles,
+constraint settings and other game state. A checkpoint is an in-memory object. It can be used
+more than once, even after the original world is gone.
+
+```rust
+use oxijolt::*;
+
+fn main() -> oxijolt::error::Result<()> {
+    let mut world = PhysicsWorld::new(WorldSettings::default().checkpoints(true))?;
+    let shape = Shape::new_sphere(0.3)?;
+    let hand = world.create_body(&shape, &BodySettings::new_dynamic())?;
+    let item = world.create_body(&shape, &BodySettings::new_dynamic()
+        .position(RVec3::new(1.0, 0.0, 0.0)))?;
+    let joint = DistanceConstraintSettings::new(
+        world.body(hand)?.center_of_mass_position(),
+        world.body(item)?.center_of_mass_position(),
+    );
+    let grip = world.create_constraint(hand, item, &joint)?;
+    world.body_mut(item)?.set_friction(0.7)?;
+    let local = world.constraint(grip)?.local_settings();
+    let saved = world.save_checkpoint()?;
+
+    // The prediction released the item and removed it.
+    world.remove_constraint(grip)?;
+    world.remove_body(item)?;
+    assert!(world.step(1.0 / 60.0)?.is_complete());
+
+    // The confirmed input kept the grip. Build off to the side.
+    let mut build = saved.rebuild()?;
+    let new_hand = build.body_id(hand)?;
+    let new_item = build.body_id(item)?;
+    build.body_mut(new_item)?.set_friction(0.7)?;
+    let new_grip = build.create_constraint(grip, &local)?;
+    let (mut world, hand, item, grip) = (build.finish()?, new_hand, new_item, new_grip);
+    assert_eq!(world.constraint(grip)?.bodies(), [hand, item]);
+    assert!(world.step(1.0 / 60.0)?.is_complete());
+    Ok(())
+}
+```
+
+`rebuild` creates a fresh world with the original world and body settings. It restores the raw
+body ids, including the sequence of each vacant slot and the order of reuse. Map the saved ids
+with `body_id`. Old handles belong only to the old world. For repeated corrections, keep the
+handles that went with each checkpoint.
+
+Recreate the surviving constraints in ascending saved id order. Each typed id selects its
+original endpoints. For a gear or rack and pinion, supply the new handles of the joints it
+references.
+
+For a distance grip, save `world.constraint(grip)?.local_settings()` alongside the checkpoint.
+This reads Jolt's exact centre-of-mass anchors, resolved distance range (even for
+`DistanceRange::Current`), limits spring and solver overrides. Reapplying a body's origin and
+rotation can round an offset centre of mass and change a world-space anchor by one bit.
+The builder checks local frames exactly. Other joint kinds also need the same local frames,
+so prefer local settings where available. The usual limits on explicit points and distances
+still apply when recreating a joint.
+
+Before `finish`, reapply changes to [unsaved configuration](#what-is-not-saved) through
+`body_mut` and `constraint_mut`. The checks cover body identity and layout, joint kind,
+endpoints, local frames, referenced joints, distance ranges, pulley fixed points and path
+creation settings. They cannot detect every change to tuning, such as a different motor spring.
+`finish` restores and checks Jolt's constraint order, which a removal can change, before
+loading the solver state. It also restores pending contact invalidations and the next
+constraint and vehicle ids. Reinstall listeners and event settings before replay. No abandoned
+events carry over. A failed rebuild never touches the live world.
+
+Checkpoint tracking shares body creation settings, including shape and collision group
+references, until the last user drops them. It retains a free list and copies the body table
+on the first edit after a save. Budget for a second world during reconstruction. Use ordinary
+state buffers when the structure stays fixed. Reconstruction adds bodies individually.
+A [different broad-phase tree](determinism.md#batches-of-bodies) can affect simulation results
+after a batch, even though the optimised stack in the tests replays exactly.
+
+`save_checkpoint` returns `StateError::CheckpointUnavailable` if tracking is off, if the world
+has created a character, ragdoll or soft body, or while it holds a vehicle or detached body.
+A body whose shape, motion type or sensor flag has changed must be removed before the next
+checkpoint. These operations after a save do not invalidate an existing checkpoint.
 
 ## What is not saved
 
@@ -273,11 +354,14 @@ contact, `VehicleConstraint::SaveState`), so the stream may hold bytes without a
 restore copies them back as they were and Jolt uses them only for a wheel with a contact, so a
 restore is not affected, but Rust may not read them as `u8`; the state keeps them as
 `MaybeUninit<u8>`, which only Jolt copies. Compare what a world reports (poses, velocities,
-character and vehicle state) instead. Loading a state into another world, or from disk, is not
-supported.
+character and vehicle state) instead. An ordinary `WorldState` cannot be loaded into another world or from disk.
 
 ## What the tests check
 
+`tests/checkpoint.rs` compares 120 ticks after correcting grips and pickups with an uninterrupted
+run, including an offset centre of mass and a batch of bodies after broad-phase optimisation.
+It checks native joint order, vehicle ids and body id reuse through sequence wraparound, and
+rebuilds all twelve constraint kinds.
 `tests/state.rs` saves a scene with stacks, a motor-driven hinge, a car, a walking character with an
 inner body and a ragdoll, runs on, restores and replays every tick bit for bit, with 1 and 4
 workers, in one process and across two. Further tests cover a detour with different inputs before

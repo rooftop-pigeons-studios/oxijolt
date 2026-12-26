@@ -85,7 +85,7 @@ impl<K: ConstraintKind> fmt::Debug for ConstraintId<K> {
 pub struct AnyConstraintId {
     // Declared first, so ids order by creation before the world.
     pub(super) raw: u32,
-    pub(super) world: WorldTag,
+    pub(crate) world: WorldTag,
     pub(super) kind: ConstraintType,
 }
 

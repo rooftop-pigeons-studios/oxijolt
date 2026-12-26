@@ -192,7 +192,9 @@ impl ConstraintSettings for PulleyConstraintSettings {
 ///
 /// # Safety
 /// `pulley` is a live pulley constraint that nothing writes during the call.
-unsafe fn pulley_settings(pulley: *const JPH_PulleyConstraint) -> JPH_PulleyConstraintSettings {
+pub(crate) unsafe fn pulley_settings(
+    pulley: *const JPH_PulleyConstraint,
+) -> JPH_PulleyConstraintSettings {
     // SAFETY: an all-zero settings value is valid (floats, integers, `false` and enums with a
     // zero value).
     let mut settings: JPH_PulleyConstraintSettings = unsafe { std::mem::zeroed() };

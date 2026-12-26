@@ -1,6 +1,7 @@
 //! Saving and restoring a world's simulation state, for rollback and replay (Jolt
 //! `PhysicsSystem::SaveState` and `RestoreState`, plus every character's own state).
 
+mod checkpoint;
 mod record;
 mod selection;
 
@@ -9,6 +10,8 @@ use std::mem::MaybeUninit;
 
 use oxijolt_sys::*;
 
+pub(crate) use checkpoint::CheckpointBodies;
+pub use checkpoint::{WorldCheckpoint, WorldRebuild};
 pub use selection::BodySelection;
 
 use crate::world::WorldTag;
@@ -35,7 +38,8 @@ use crate::{CharacterState, PhysicsWorld, StateError};
 /// [`set_inner_body_shape`](crate::CharacterMut::set_inner_body_shape)), or a
 /// [`rebase`](PhysicsWorld::rebase) that moves anything makes every earlier state unrestorable
 /// ([`StateError::WorldChanged`]). Calls that fail their
-/// checks keep states restorable.
+/// checks keep states restorable. To roll back across body or constraint creation and removal,
+/// use [`PhysicsWorld::save_checkpoint`] in a rigid body world.
 ///
 /// Configuration Jolt does not save, such as a body's friction, damping, object layer and
 /// collision group, constraint limits, motor settings, a vehicle's gravity override, soft

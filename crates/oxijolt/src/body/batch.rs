@@ -71,6 +71,7 @@ impl PhysicsWorld {
         // SAFETY: `body` was just created and is not added, and the world is borrowed mutably,
         // so no other thread reaches it; reading its id needs no lock.
         let raw = unsafe { JPH_Body_GetID(body.as_ptr()) };
+        self.track_body(raw, creation);
         Ok(BodyId::new(raw, self.tag))
     }
 
@@ -109,6 +110,7 @@ impl PhysicsWorld {
         // added, and `&mut self` keeps anyone else from destroying it in between, so it is
         // destroyed exactly once (Jolt does not validate ids in `DestroyBody`).
         unsafe { JPH_BodyInterface_DestroyBody(self.body_interface.as_ptr(), id.raw) };
+        self.track_removal(id.raw);
         Ok(())
     }
 
@@ -212,6 +214,7 @@ impl PhysicsWorld {
         };
         assert!(removed && destroyed, "checked bodies were not removed");
         for raw in &raw {
+            self.track_removal(*raw);
             self.pending_cache_invalidations.remove(raw);
         }
         self.wake_bodies_near_boxes(&boxes, None);

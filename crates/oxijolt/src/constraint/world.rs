@@ -3,12 +3,13 @@
 use std::collections::BTreeSet;
 use std::hash::Hash;
 use std::ptr::NonNull;
+use std::sync::Arc;
 
 use oxijolt_sys::*;
 
 use super::id::{AnyConstraintId, ConstraintId};
 use super::lever::check_spring;
-use super::SpringSettings;
+use super::{PathConstraintSettings, SpringSettings};
 use crate::body::with_locked_bodies;
 use crate::owned::{JoltObject, Owned};
 use crate::{
@@ -97,6 +98,11 @@ pub(crate) mod sealed {
 
         /// Every spring whose frequency-mode coefficients depend on the bodies' effective mass.
         fn springs(&self) -> Vec<SpringSettings>;
+
+        /// A path's geometry cannot be read back from Jolt's local frames.
+        fn checkpoint_path(&self) -> Option<&PathConstraintSettings> {
+            None
+        }
 
         /// The constraints this one references (a gear's hinges, a rack and pinion's hinge and
         /// slider).
@@ -250,6 +256,8 @@ impl JoltObject for JPH_Constraint {
 pub(crate) struct ConstraintEntry {
     pub(crate) constraint: Owned<JPH_Constraint>,
     pub(crate) kind: ConstraintType,
+    /// Only retained for path constraints in worlds with checkpoints enabled.
+    pub(crate) checkpoint_path: Option<Arc<PathConstraintSettings>>,
     pub(crate) bodies: [BodyId; 2],
     /// An upper bound of the effective mass (kg) or inertia (kg·m²) any part of the constraint
     /// sees, from the bodies at creation; frequency-mode springs are checked against it.
@@ -625,6 +633,12 @@ impl PhysicsWorld {
             ConstraintEntry {
                 constraint,
                 kind: <S::Kind as sealed::Kind>::TYPE,
+                checkpoint_path: self
+                    .checkpoint_bodies
+                    .as_ref()
+                    .and_then(|_| settings.checkpoint_path())
+                    .cloned()
+                    .map(Arc::new),
                 bodies: [body1, body2],
                 effective_mass_bound,
                 references,
